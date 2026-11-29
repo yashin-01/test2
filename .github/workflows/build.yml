@@ -1,7 +1,13 @@
 name: Build IPA
-on: [push, workflow_dispatch]
+on:
+  push:
+    paths-ignore: ['source.json', 'README.md']
+  workflow_dispatch:
 permissions:
   contents: write
+concurrency:
+  group: build-ipa
+  cancel-in-progress: false
 jobs:
   build:
     runs-on: macos-15
@@ -11,13 +17,14 @@ jobs:
       - run: |
           xcodebuild -project RemoteHub.xcodeproj -scheme RemoteHub -configuration Release \
             -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build \
+            MARKETING_VERSION="1.0.${{ github.run_number }}" CURRENT_PROJECT_VERSION="${{ github.run_number }}" \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build
       - name: IPA con entitlement multicast (ldid)
         run: |
           mkdir -p out/Payload && cp -R build/Build/Products/Release-iphoneos/RemoteHub.app out/Payload/
           ldid -SRemoteHub.entitlements out/Payload/RemoteHub.app/RemoteHub
           (cd out && zip -qr ../RemoteHub.ipa Payload)
-      # El IPA queda en Releases como archivo suelto (sin .zip): se descarga directo desde el iPhone.
+      # El IPA queda en Releases como archivo suelto (sin .zip): URL fija, siempre la última compilación.
       - name: Publicar IPA en Releases
         env:
           GH_TOKEN: ${{ github.token }}
@@ -25,5 +32,26 @@ jobs:
           gh release delete latest --cleanup-tag --yes || true
           gh release create latest RemoteHub.ipa \
             --title "RemoteHub (última compilación)" \
-            --notes "Compilado desde ${GITHUB_SHA::7}. Descarga RemoteHub.ipa y ábrelo con FlareStore / AltStore." \
+            --notes "Compilado desde ${GITHUB_SHA::7}. Se actualiza solo desde SideStore con la fuente source.json." \
             --target "$GITHUB_SHA"
+      # SideStore detecta la actualización porque cambia "version"; size y date se recalculan en cada build.
+      - name: Actualizar source.json
+        env:
+          VERSION: 1.0.${{ github.run_number }}
+          BUILD: ${{ github.run_number }}
+          REPO: ${{ github.repository }}
+          BRANCH: ${{ github.ref_name }}
+        run: |
+          SIZE=$(wc -c < RemoteHub.ipa | tr -d ' ')
+          DATE=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+          jq --arg v "$VERSION" --arg b "$BUILD" --arg d "$DATE" --argjson s "$SIZE" \
+             --arg n "Compilación ${GITHUB_SHA::7}" \
+             --arg url "https://github.com/$REPO/releases/latest/download/RemoteHub.ipa" \
+             '.apps[0].versions = [{version:$v, buildVersion:$b, date:$d, localizedDescription:$n, downloadURL:$url, size:$s, minOSVersion:"16.0"}]' \
+             source.json > source.tmp && mv source.tmp source.json
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add source.json
+          git commit -m "source.json: $VERSION [skip ci]" || exit 0
+          git pull --rebase origin "$BRANCH"
+          git push origin "HEAD:$BRANCH"
