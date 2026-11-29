@@ -20,12 +20,12 @@
       "screenshots": [],
       "versions": [
         {
-          "version": "1.0.0",
-          "buildVersion": "0",
-          "date": "2026-11-29T00:00:00Z",
-          "localizedDescription": "Valor inicial: el primer build de GitHub Actions lo reemplaza.",
+          "version": "1.0.24",
+          "buildVersion": "24",
+          "date": "2026-11-29T23:59:41Z",
+          "localizedDescription": "Compilación 8645785",
           "downloadURL": "https://github.com/yashin-01/test2/releases/latest/download/RemoteHub.ipa",
-          "size": 1000000,
+          "size": 2033108,
           "minOSVersion": "16.0"
         }
       ],
