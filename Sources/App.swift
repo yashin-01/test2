@@ -23,7 +23,11 @@ struct ContentView: View {
     func startRename(_ tv: TV) { newName = tv.name; renamingID = tv.id }
 
     func refreshOnline() async {
-        for tv in store.tvs { online[tv.id] = await quickOnline(tv) }
+        for tv in store.tvs {
+            let ok = await quickOnline(tv)
+            online[tv.id] = ok
+            if ok { await learnMAC(tv) }      // aprende la MAC con la TV encendida, sin tener que abrir el control
+        }
     }
 
     var body: some View {
@@ -37,7 +41,7 @@ struct ContentView: View {
                                 Circle().fill(online[tv.id] == true ? Color.green : Color.gray.opacity(0.45)).frame(width: 10, height: 10)
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(tv.name)
-                                    Text("\(tv.brand.rawValue) · \(tv.host) · \(online[tv.id] == true ? "En línea" : "Sin conexión")")
+                                    Text("\(tv.brand.rawValue) · \(tv.host) · \(online[tv.id] == true ? "En línea" : "Apagada o en reposo")")
                                         .font(.caption).foregroundStyle(.secondary)
                                 }
                             }

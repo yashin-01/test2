@@ -13,9 +13,33 @@ func wolMACs(_ host: String) -> [String] {
     return out
 }
 
+/// Envía un datagrama UDP con un socket BSD (SO_BROADCAST activo). Devuelve nil si salió bien o el motivo del fallo.
+/// Antes el resultado se ignoraba y el log decía "paquete enviado" aunque iOS lo hubiera rechazado.
+private func udpSend(_ packet: Data, to ip: String, port: UInt16) -> String? {
+    let s = socket(AF_INET, SOCK_DGRAM, 0)
+    guard s >= 0 else { return "socket() errno \(errno)" }
+    defer { close(s) }
+    var on: Int32 = 1
+    setsockopt(s, SOL_SOCKET, SO_BROADCAST, &on, socklen_t(MemoryLayout<Int32>.size))
+    var addr = sockaddr_in()
+    addr.sin_family = sa_family_t(AF_INET)
+    addr.sin_port = port.bigEndian
+    guard inet_pton(AF_INET, ip, &addr.sin_addr) == 1 else { return "IP invalida" }
+    let n = packet.withUnsafeBytes { raw -> Int in
+        withUnsafePointer(to: &addr) {
+            $0.withMemoryRebound(to: sockaddr.self, capacity: 1) {
+                sendto(s, raw.baseAddress, packet.count, 0, $0, socklen_t(MemoryLayout<sockaddr_in>.size))
+            }
+        }
+    }
+    if n == packet.count { return nil }
+    let e = errno
+    return "sendto errno \(e) \(String(cString: strerror(e)))"
+}
+
 /// Wake-on-LAN: paquete mágico UDP (6×FF + 16×MAC). Se envía a TODAS las MAC conocidas (Wi-Fi y Ethernet son distintas),
-/// por broadcast general, broadcast de la subred y directo a la IP de la TV; y se repite dos veces
-/// (varias TVs solo despiertan con el segundo paquete).
+/// por broadcast general, broadcast de la subred y directo a la IP de la TV; dos rondas.
+/// Cada envío registra su resultado real en el log (OK o el error de iOS).
 func sendWoL(macs: [String], ip: String) async {
     var targets = ["255.255.255.255", ip]
     let p = ip.split(separator: ".")
@@ -33,18 +57,10 @@ func sendWoL(macs: [String], ip: String) async {
             let packet = Data([UInt8](repeating: 0xFF, count: 6) + (0..<16).flatMap { _ in bytes })
             for t in targets {
                 for port: UInt16 in [9, 7] {
-                    let c = NWConnection(host: NWEndpoint.Host(t), port: NWEndpoint.Port(rawValue: port)!, using: .udp)
-                    c.start(queue: .global())
-                    await withCheckedContinuation { (k: CheckedContinuation<Void, Never>) in
-                        let once = Locked(false)
-                        let fin: () -> Void = { if !once.modify({ let was = $0; $0 = true; return was }) { k.resume() } }
-                        c.send(content: packet, completion: .contentProcessed { _ in fin() })
-                        DispatchQueue.global().asyncAfter(deadline: .now() + 1) { fin() }
-                    }
-                    c.cancel()
+                    let err = udpSend(packet, to: t, port: port)
+                    rlog("WOL", "ronda \(round + 1) MAC ..\(mac.suffix(5)) -> \(t):\(port) \(err ?? "OK")")
                 }
             }
-            rlog("WOL", "ronda \(round + 1): paquete enviado (MAC \(mac.suffix(5)))")
         }
         if round == 0 { try? await Task.sleep(nanoseconds: 1_500_000_000) }
     }

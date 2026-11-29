@@ -49,7 +49,10 @@ struct RemoteView: View {
         if k == .power, online != true {
             let macs = wolMACs(tv.host)
             if !macs.isEmpty { wake(macs); return }
-            error = "La TV no responde y no tengo su MAC. Ponla en ⋯ → Encender (MAC) (la de Ethernet si usa cable)."
+            if online == false {
+                error = "La TV está apagada y no tengo su MAC. Ponla en ⋯ → Encender (MAC) (la de Ethernet si usa cable)."
+                return      // antes seguía y el error de conexión pisaba este aviso
+            }
         }
         Task {
             do { try await remote.send(k); error = ""; connectedOK = true; rlog("UI", "\(tv.brand.rawValue) \(tv.host) \(k.rawValue) OK") }
@@ -66,8 +69,9 @@ struct RemoteView: View {
         error = "Enviando señal de encendido…"
         Task {
             await sendWoL(macs: macs, ip: tv.host)
-            try? await Task.sleep(nanoseconds: 1_000_000_000)
-            if error.hasPrefix("Enviando") { error = "" }
+            error = "Señal enviada. La TV puede tardar ~15 s en encender (el detalle queda en el log)."
+            try? await Task.sleep(nanoseconds: 8_000_000_000)
+            if error.hasPrefix("Señal enviada") { error = "" }
         }
     }
     func launch(_ app: AppItem) {
@@ -198,7 +202,8 @@ struct RemoteView: View {
             } else if online == nil {
                 ProgressView(); Text("Comprobando…").foregroundStyle(.secondary)
             } else if online == false {
-                Label("Sin conexión", systemImage: "wifi.slash").foregroundStyle(.orange)
+                Label("Apagada o en reposo", systemImage: "power").foregroundStyle(.orange)
+                Button("Encender") { press(.power) }.buttonStyle(.bordered)
             } else if linked || pairable == nil {
                 Label("Conectado", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
             } else {

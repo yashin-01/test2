@@ -1,0 +1,41 @@
+{
+  "name": "RemoteHub",
+  "identifier": "com.lInightshadowIl.remotehub.source",
+  "sourceURL": "https://raw.githubusercontent.com/yashin-01/test2/main/source.json",
+  "subtitle": "Control remoto universal para TVs",
+  "description": "Fuente de RemoteHub: se actualiza sola con cada compilación en GitHub Actions.",
+  "iconURL": "https://raw.githubusercontent.com/yashin-01/test2/main/Sources/Assets.xcassets/AppIcon.appiconset/icon.png",
+  "website": "https://github.com/yashin-01/test2",
+  "tintColor": "#3478F6",
+  "apps": [
+    {
+      "name": "RemoteHub",
+      "bundleIdentifier": "com.remotehub.app",
+      "developerName": "lInightshadowIl",
+      "subtitle": "Samsung, LG, Sony, Roku, Android TV y Philips en una sola app",
+      "localizedDescription": "Control remoto todo en uno para TVs en red local: touchpad, teclado, atajos a apps y encendido por Wake-on-LAN.",
+      "iconURL": "https://raw.githubusercontent.com/yashin-01/test2/main/Sources/Assets.xcassets/AppIcon.appiconset/icon.png",
+      "tintColor": "#3478F6",
+      "category": "utilities",
+      "screenshots": [],
+      "versions": [
+        {
+          "version": "1.0.0",
+          "buildVersion": "0",
+          "date": "2026-11-29T00:00:00Z",
+          "localizedDescription": "Valor inicial: el primer build de GitHub Actions lo reemplaza.",
+          "downloadURL": "https://github.com/yashin-01/test2/releases/latest/download/RemoteHub.ipa",
+          "size": 1000000,
+          "minOSVersion": "16.0"
+        }
+      ],
+      "appPermissions": {
+        "entitlements": [],
+        "privacy": {
+          "NSLocalNetworkUsageDescription": "RemoteHub necesita la red local para encontrar y controlar tu TV."
+        }
+      }
+    }
+  ],
+  "news": []
+}
